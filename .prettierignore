@@ -1,0 +1,9 @@
+dist
+coverage
+node_modules
+src/generated
+src-tauri/target
+src-tauri/gen
+package-lock.json
+*.md
+dist-cli

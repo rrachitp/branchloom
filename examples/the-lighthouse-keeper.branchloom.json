@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "id": "s_lighthouse01",
+  "title": "The Lighthouse Keeper",
+  "author": "Branchloom examples",
+  "description": "A short mystery on a stormy night. Shows choices, conditions, effects and endings.",
+  "rating": "general",
+  "mode": "text",
+  "tags": ["mystery", "example"],
+  "createdAt": "2026-12-01T10:00:00.000Z",
+  "updatedAt": "2026-12-01T10:00:00.000Z",
+  "startPassageId": "p_wncw98bhcpt7",
+  "passages": {
+    "p_wncw98bhcpt7": {
+      "id": "p_wncw98bhcpt7",
+      "title": "The Storm",
+      "body": "Rain hammers the windows of the lighthouse. Far out to sea, a ship's light blinks between the waves.\n\nThe great lamp above you **flickers**. You carry {{oil}} cans of oil, and the stairs spiral up into darkness.",
+      "summary": "A storm hits; the lamp flickers as a ship approaches.",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "choices": [
+        {
+          "id": "ch_ajqgqq3uf4ub",
+          "label": "Climb straight to the lamp",
+          "target": "p_uu2zeugxv8t4",
+          "condition": "",
+          "effects": ""
+        },
+        {
+          "id": "ch_rhx5gwvv3rgd",
+          "label": "Search the keeper's desk first",
+          "target": "p_s8nq47vuv5eu",
+          "condition": "",
+          "effects": "hasLog = true"
+        }
+      ],
+      "ending": false
+    },
+    "p_uu2zeugxv8t4": {
+      "id": "p_uu2zeugxv8t4",
+      "title": "Climb straight to the lamp",
+      "body": "You take the stairs two at a time. The lamp room smells of salt and old smoke. The wick is nearly dry.",
+      "summary": "",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 340,
+        "y": 60
+      },
+      "choices": [
+        {
+          "id": "ch_mcmn7tfcu9k2",
+          "label": "Pour in all your oil",
+          "target": "p_rjcprgdgenvp",
+          "condition": "",
+          "effects": "oil = 0"
+        },
+        {
+          "id": "ch_ghcwh43nr7mu",
+          "label": "Check the hollow step",
+          "target": "p_t252sn7ukuy6",
+          "condition": "hasLog",
+          "effects": "oil += 2"
+        }
+      ],
+      "ending": false
+    },
+    "p_s8nq47vuv5eu": {
+      "id": "p_s8nq47vuv5eu",
+      "title": "Search the keeper's desk first",
+      "body": "Under a pile of charts you find a leather **logbook**. The last entry reads: *\"Third step from the top is hollow. Spare oil inside.\"*",
+      "summary": "",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 340,
+        "y": 340
+      },
+      "choices": [
+        {
+          "id": "ch_q2w3b82rfs6p",
+          "label": "Climb to the lamp",
+          "target": "p_uu2zeugxv8t4",
+          "condition": "",
+          "effects": ""
+        }
+      ],
+      "ending": false
+    },
+    "p_rjcprgdgenvp": {
+      "id": "p_rjcprgdgenvp",
+      "title": "Pour in all your oil",
+      "body": "The flame roars back to life and a white beam sweeps the sea. The ship turns away from the rocks. But the storm is long, and your cans are empty.",
+      "summary": "",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "choices": [
+        {
+          "id": "ch_37acrkbwghjz",
+          "label": "Wait for dawn",
+          "target": "p_tjntnd45rhcj",
+          "condition": "",
+          "effects": ""
+        }
+      ],
+      "ending": false
+    },
+    "p_t252sn7ukuy6": {
+      "id": "p_t252sn7ukuy6",
+      "title": "Check the hollow step",
+      "body": "The third step from the top lifts away. Inside: two more cans of oil, wrapped in oilcloth. The old keeper thought of everything.",
+      "summary": "",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 680,
+        "y": 220
+      },
+      "choices": [
+        {
+          "id": "ch_adptzdexzrbn",
+          "label": "Refill the lamp",
+          "target": "p_rjcprgdgenvp",
+          "condition": "",
+          "effects": ""
+        }
+      ],
+      "ending": false
+    },
+    "p_tjntnd45rhcj": {
+      "id": "p_tjntnd45rhcj",
+      "title": "Wait for dawn",
+      "body": "Hours pass. Near dawn the flame gutters.",
+      "summary": "",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "choices": [
+        {
+          "id": "ch_x8ep2hsr4w6r",
+          "label": "Use the spare oil",
+          "target": "p_v9825npgjrq8",
+          "condition": "oil > 0 || hasLog",
+          "effects": ""
+        },
+        {
+          "id": "ch_kkkrf5pmb2yh",
+          "label": "Ring the fog bell instead",
+          "target": "p_sqkz3eszrkgr",
+          "condition": "",
+          "effects": ""
+        }
+      ],
+      "ending": false
+    },
+    "p_v9825npgjrq8": {
+      "id": "p_v9825npgjrq8",
+      "title": "Use the spare oil",
+      "body": "You pour the last can and the beam holds until the sky turns pink. A fishing boat waves its thanks as it passes. **You kept the light.**",
+      "summary": "",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 1360,
+        "y": -80
+      },
+      "choices": [],
+      "ending": true
+    },
+    "p_sqkz3eszrkgr": {
+      "id": "p_sqkz3eszrkgr",
+      "title": "Ring the fog bell instead",
+      "body": "You ring the bell until your arms ache. Its voice carries over the water and the boats find their way by sound. Not the plan, but it worked.",
+      "summary": "",
+      "notes": "",
+      "tags": [],
+      "position": {
+        "x": 1360,
+        "y": 120
+      },
+      "choices": [],
+      "ending": true
+    }
+  },
+  "variables": [
+    {
+      "name": "oil",
+      "type": "number",
+      "initial": 2,
+      "description": "Cans of lamp oil you carry"
+    },
+    {
+      "name": "hasLog",
+      "type": "boolean",
+      "initial": false,
+      "description": "Found the old keeper's logbook"
+    }
+  ],
+  "setup": {
+    "premise": "A new lighthouse keeper must keep the lamp burning through a storm while a ship approaches the rocks.",
+    "genre": "Cosy mystery",
+    "style": "Atmospheric, short paragraphs, sensory detail, gentle humour.",
+    "pov": "second",
+    "tense": "present",
+    "aiInstructions": ""
+  },
+  "codex": {
+    "templates": [],
+    "entries": {
+      "c_7uuv4qqfnj5p": {
+        "id": "c_7uuv4qqfnj5p",
+        "templateId": "character",
+        "name": "Maren",
+        "keywords": ["old keeper"],
+        "fields": {
+          "age": "72",
+          "role": "The retired keeper who left the logbook",
+          "personality": "Practical, dry humour, hides spare supplies everywhere",
+          "voice": "Short sentences. Calls everyone \"lamp-lighter\"."
+        },
+        "alwaysInclude": false
+      },
+      "c_b8n6q6hhrhba": {
+        "id": "c_b8n6q6hhrhba",
+        "templateId": "location",
+        "name": "Lighthouse",
+        "keywords": ["lamp room", "stairs"],
+        "fields": {
+          "description": "A white stone tower with 112 spiral steps, a brass lamp at the top, and a desk buried in sea charts.",
+          "atmosphere": "Creaky, salty, cosy in a storm"
+        },
+        "alwaysInclude": false
+      },
+      "c_g66e4avhtsqu": {
+        "id": "c_g66e4avhtsqu",
+        "templateId": "lore",
+        "name": "Keeper's rule",
+        "keywords": [],
+        "fields": {
+          "content": "The light must never go out while a ship is in sight."
+        },
+        "alwaysInclude": true
+      }
+    }
+  }
+}

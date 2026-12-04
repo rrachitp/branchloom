@@ -1,0 +1,25 @@
+# Node
+node_modules/
+dist/
+dist-cli/
+coverage/
+*.log
+.vite/
+
+# Generated player bundle (rebuilt by `npm run build:player`)
+src/generated/
+
+# Tauri / Rust
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Local env
+.env
+.env.*
