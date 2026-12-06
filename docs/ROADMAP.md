@@ -15,7 +15,7 @@ It is written so that **any new chat (or contributor) can continue the work in t
 |---|---|
 | Repo | `https://github.com/rrachitp/branchloom` (MIT, owner rrachitp) |
 | What | Desktop studio for branching CYOA / CHYOA stories with optional AI co-writing (local or free cloud LLMs) |
-| Current version | **0.1.0** (first release, Sprint 1) |
+| Current version | **0.2.0** (Sprint 2: hardening + better writing) |
 | Stack | Tauri 2 (Rust shell) + React 19 + TypeScript 6 + Vite 8, React Flow 12 for the map, zustand 5, zod 4 |
 | Tests | Vitest 5 + Testing Library (jsdom), `cargo test` for Rust |
 | Backlog | Short list in `FUTURE_ADDONS.md`; full plan below |
@@ -38,7 +38,7 @@ npm run cli -- validate examples/the-lighthouse-keeper.branchloom.json
 ### Where things live
 | Path | Contents | Rule |
 |---|---|---|
-| `src/core/` | Story model (zod), immutable ops, expression language, graph analysis, play runtime, codex, prompt builder, LLM client, import/export, update check | **No React, no Tauri, no DOM.** Enforced by ESLint `no-restricted-imports`. |
+| `src/core/` | Story model (zod), immutable ops, expression language, graph analysis, play runtime, codex, prompt builder + templates, grow branch, layout, search, story templates, LLM client, import/export, update check | **No React, no Tauri, no DOM.** Enforced by ESLint `no-restricted-imports`. |
 | `src/platform/` | `Platform` interface: file storage (atomic + backup), secrets, HTTP, dialogs. Tauri, browser (IndexedDB) and memory backends | Only place that imports `@tauri-apps/*` |
 | `src/ui/` | React app: `state/` (store, settings, AI hook), `theme/` (Material You colour), `components/`, `pages/` | UI reads state via zustand selectors; edits go through `useApp().edit()` |
 | `src/player/` | Stand-alone reader embedded in exported HTML (built to `src/generated/player.js`) | Reuses `src/core/runtime.ts` |
@@ -95,30 +95,46 @@ npm run cli -- validate examples/the-lighthouse-keeper.branchloom.json
 - [x] **Updates**: GitHub release check on start (toggle) and in Settings; release workflow; Dependabot.
 - [x] 318 automated tests (Vitest) + 5 Rust tests; CI matrix on Windows and Linux.
 
+### v0.1.1: CI fix (Sprint 2) ✅
+- [x] Node 20 removed from CI (test tools need Node 22+); newest action majors; Rust pinned; `cargo audit`; monthly grouped Dependabot; `FUTURE_ADDONS.md`.
+
+### v0.2.0: Hardening + better writing (Sprint 2) ✅
+- [x] **H2** Rename-safe variables (declaration, conditions, effects, `{{var}}` text; formatting and strings preserved).
+- [x] **H3** Delete key on the map (with confirmation; ignored while typing).
+- [x] **H4** 2,000-passage performance suite + `docs/PERFORMANCE.md`; per-passage map node cache; deferred map/analysis while typing.
+- [x] **H5** Code splitting: initial JS 674 kB → 386 kB.
+- [x] **W1** Grow branch with review queue (edit/accept/reject, children follow rejected parents, one undo step, sequential and cancellable).
+- [x] **W2** Per-task model routing (prose vs quick tasks).
+- [x] **W3** Prompt template editor (advanced mode); safety rules always kept (ADR 0006).
+- [x] **W4** Auto-layout (Arrange, Tidy branch) without a new dependency (ADR 0007); stable multi-select.
+- [x] **W5** Search & replace across passages, choices and codex.
+- [x] **W6** Story templates: Blank, Mystery, Fantasy quest, Romance, Dungeon crawl.
+- [x] Node minimum corrected to 22.22.2+/24.15+; 377 Vitest tests + 5 Rust tests.
+
 ---
 
 ## 4. Next up
 
 Priorities: **P1** = next release, **P2** = soon, **P3** = later. Pick the top unchecked P1 item unless the user says otherwise.
 
-### v0.1.x: Hardening (P1, do first)
+### v0.1.x: Hardening (H1 still open: needs your laptop and PC)
 - [ ] **H1. First run on real Windows hardware.** Run `setup.bat` → `run.bat` → `build_exe.bat` on the laptop and desktop; walk the manual checklist (section 5). File bugs as issues. *AC: installer installs and the app passes the checklist on both machines.*
-- [ ] **H2. Rename-safe variables.** Renaming a variable rewrites conditions, effects and `{{var}}` in text. *AC: unit test renames `gold`→`coins` across a story; undo restores.*
-- [ ] **H3. Delete key on the map** deletes the selected passage after the existing confirm dialog. *AC: app test.*
-- [ ] **H4. Large story performance.** Generate a 2,000-passage story; map pans at 60 fps, typing stays under 16 ms per keystroke (memoize analysis per passage, debounce analysis). *AC: benchmark script in `scripts/`, numbers recorded in docs.*
-- [ ] **H5. Code-split the main bundle** (React Flow and pages lazy-loaded). *AC: initial JS under 400 kB.*
+- [x] **H2. Rename-safe variables.** Renaming a variable rewrites conditions, effects and `{{var}}` in text. *AC: unit test renames `gold`→`coins` across a story; undo restores.*
+- [x] **H3. Delete key on the map** deletes the selected passage after the existing confirm dialog. *AC: app test.*
+- [x] **H4. Large story performance.** Generate a 2,000-passage story; map pans at 60 fps, typing stays under 16 ms per keystroke (memoize analysis per passage, debounce analysis). *AC: benchmark script in `scripts/`, numbers recorded in docs.*
+- [x] **H5. Code-split the main bundle** (React Flow and pages lazy-loaded). *AC: initial JS under 400 kB.*
 
-### v0.2: Better writing (P1/P2)
-- [ ] **W1 (P1). Grow branch.** AI drafts a subtree N levels deep (choices → passages) into a review queue; accept/edit/reject per passage. Respect provider limits (sequential, cancellable, shows token use).
-- [ ] **W2 (P1). Per-task model routing.** Pick a fast model for suggestions/recaps and a strong model for prose (settings: task → ordered providers).
-- [ ] **W3 (P2). Prompt templates editor** (advanced mode) with variables like `{{setup}}`, `{{codex}}`, `{{path}}`; reset to default.
-- [ ] **W4 (P2). Auto-layout** (ELK or dagre) and multi-select move; "tidy branch" action.
-- [ ] **W5 (P2). Search & replace** across passages and codex; jump to result.
-- [ ] **W6 (P2). Story templates gallery** for new stories (mystery, romance, dungeon crawl) built from codex templates + skeleton map.
+### v0.2: Better writing (done except the P3 items, which move to v0.2.x)
+- [x] **W1 (P1). Grow branch.** AI drafts a subtree N levels deep (choices → passages) into a review queue; accept/edit/reject per passage. Respect provider limits (sequential, cancellable, shows token use).
+- [x] **W2 (P1). Per-task model routing.** Pick a fast model for suggestions/recaps and a strong model for prose (settings: task → ordered providers).
+- [x] **W3 (P2). Prompt templates editor** (advanced mode) with variables like `{{setup}}`, `{{codex}}`, `{{path}}`; reset to default.
+- [x] **W4 (P2). Auto-layout** (ELK or dagre) and multi-select move; "tidy branch" action.
+- [x] **W5 (P2). Search & replace** across passages and codex; jump to result.
+- [x] **W6 (P2). Story templates gallery** for new stories (mystery, romance, dungeon crawl) built from codex templates + skeleton map.
 - [ ] **W7 (P3). Reader freeform mode** (CHYOA-style): in Play, the reader types an action; AI writes a new branch that is saved back as a draft for the author.
 - [ ] **W8 (P3). Codex interview mode**: AI asks 5 questions, then fills the entry.
 
-### v0.3: Visuals and VN (P2)
+### v0.3: Visuals and VN (P1, next)
 - [ ] **V1. Story assets.** Per-story `assets/` folder (images, later audio) with import, thumbnails, reference counting; packaged in export.
 - [ ] **V2. Image generation** behind the same provider pattern: local ComfyUI / Forge (HTTP API), AI Horde (free, crowd-sourced). Character "look anchor" (tags + seed + reference image) for consistency. Prompt built from codex + passage; editable before generating.
 - [ ] **V3. Visual-novel mode** (`mode: 'vn'`): scenes with background, characters on stage (sprite + expression), dialogue lines, choices; VN player with typewriter text, auto/skip, backlog. Separate editor from text mode.
@@ -149,6 +165,11 @@ Priorities: **P1** = next release, **P2** = soon, **P3** = later. Pick the top u
 
 ---
 
+### v0.2.x: Small follow-ups (P2)
+- [ ] Keep the Grow branch review queue when switching passages (or warn before discarding).
+- [ ] "Continue this branch" quick action on dead-end leaves added by Grow branch.
+- [ ] W7 Reader freeform mode and W8 Codex interview mode (P3, from v0.2).
+
 ## 5. Manual test checklist (each release)
 1. Fresh install via the NSIS installer; app opens, title bar follows dark mode, Windows accent toggle works.
 2. Open example story → map shows 8 passages, no issues.
@@ -160,12 +181,17 @@ Priorities: **P1** = next release, **P2** = soon, **P3** = later. Pick the top u
 8. Export HTML → open in Edge from disk → play, save, reload, load. Export Twee → import into Twine 2 (SugarCube) → links/conditions work.
 9. Corrupt a story file by hand → app opens the backup and shows a toast.
 10. Settings → Updates → Check now.
+11. New story from each template → Play → "Run playthroughs" shows 100%.
+12. Grow branch (2 levels × 2 choices) with Ollama → reject one draft → its children show "skipped" → Add → Ctrl+Z.
+13. Settings → Which model does what: quick tasks to a small model; Suggest choices uses it (check the model chip).
+14. Rename a variable on the Story page; conditions and `{{var}}` text follow. Ctrl+Shift+F → replace a word everywhere → Ctrl+Z.
 
-## 6. Known limitations (v0.1.0)
-- Windows-only Rust code (registry accent, Credential Manager) is compiled and tested in CI on `windows-latest`; it could not be compiled in the development sandbox.
-- Coverage thresholds apply to `core/`, `cli/`, `platform/`, `ui/state`, `ui/theme`; pages are covered by end-to-end tests in jsdom (React Flow canvas interactions like dragging are not simulated).
-- Renaming a variable does not update existing conditions (H2).
-- Main bundle is ~680 kB (H5); fine for desktop.
+## 6. Known limitations (v0.2.0)
+- Windows-only Rust code (registry accent, Credential Manager) compiles and passes clippy on `windows-latest` CI (first confirmed in run 47274501434); it cannot be compiled in the development sandbox.
+- Coverage thresholds apply to `core/`, `cli/`, `platform/`, `ui/state`, `ui/theme`; pages are covered by end-to-end tests in jsdom (React Flow canvas dragging is not simulated) and were checked by hand in Chrome against a fake local AI server.
+- Grow branch drafts are lost if you select another passage before adding them (the panel is per passage). A warning or a saved queue would help (v0.2.x).
+- Leaf passages added by Grow branch are dead ends until you continue them (shown in the issues list, by design).
+- Auto-layout reduces but does not minimise crossings in heavily cross-linked stories (ADR 0007).
 - No image, VN or mobile support yet (v0.3/v0.4).
 
 ## 7. Decision records

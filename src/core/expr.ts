@@ -477,6 +477,34 @@ export function validateEffects(src: string, declared: ReadonlySet<string>): Exp
   }
 }
 
+// ---------------------------------------------------------------- renaming
+/**
+ * Renames a variable inside condition/effect source while keeping the
+ * author's formatting. Strings and word operators are never touched. Source
+ * that does not tokenize (e.g. half-typed) falls back to a whole-word
+ * replacement outside quotes.
+ */
+export function renameIdentifier(src: string, from: string, to: string): string {
+  if (!src || from === to || !src.includes(from)) return src;
+  try {
+    const toks = tokenize(src);
+    let out = '';
+    let last = 0;
+    for (const t of toks) {
+      if (t.type === 'ident' && t.value === from) {
+        out += src.slice(last, t.pos) + to;
+        last = t.pos + from.length;
+      }
+    }
+    return out + src.slice(last);
+  } catch {
+    // Strings (including an unterminated one at the end) are kept as they are.
+    const parts = src.split(/("(?:[^"\\]|\\.)*(?:"|$)|'(?:[^'\\]|\\.)*(?:'|$))/);
+    const re = new RegExp(`(?<![A-Za-z0-9_])${from}(?![A-Za-z0-9_])`, 'g');
+    return parts.map((p, i) => (i % 2 === 1 ? p : p.replace(re, to))).join('');
+  }
+}
+
 // ---------------------------------------------------------------- printing
 const PREC: Record<string, number> = {
   '||': 1,

@@ -16,7 +16,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { createElement, useMemo, useState } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import { allTemplates, createEntry, createTemplate, fieldKeyFromLabel, findTemplate } from '../../core/codex';
 import { FIELD_KINDS, type CodexEntry, type CodexTemplate, type TemplateField } from '../../core/model';
 import { deleteEntry, deleteTemplate, upsertEntry, upsertTemplate } from '../../core/ops';
@@ -324,7 +324,14 @@ export function CodexPage() {
   const story = useApp((s) => s.story)!;
   const edit = useApp((s) => s.edit);
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  const focusCodexId = useApp((s) => s.focusCodexId);
+  const focusCodex = useApp((s) => s.focusCodex);
+  const [selected, setSelected] = useState<string | null>(focusCodexId);
+  // A search result can ask for an entry; take it once, then clear the request.
+  if (focusCodexId && focusCodexId !== selected) setSelected(focusCodexId);
+  useEffect(() => {
+    if (focusCodexId) focusCodex(null);
+  }, [focusCodexId, focusCodex]);
   const [editingTemplate, setEditingTemplate] = useState<CodexTemplate | null>(null);
   const [deletingTemplate, setDeletingTemplate] = useState<CodexTemplate | null>(null);
   const templates = allTemplates(story);

@@ -29,7 +29,18 @@ import {
   type ProviderKind,
 } from '../../core/llm/providers';
 import { checkForUpdate, type UpdateInfo } from '../../core/updates';
-import { Button, Card, Chip, IconButton, Segmented, SelectField, Switch, TextField } from '../components/kit';
+import { DEFAULT_TEMPLATES, TEMPLATE_KEYS, TEMPLATE_PLACEHOLDERS, type TemplateKey } from '../../core/prompt';
+import {
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  Segmented,
+  SelectField,
+  Switch,
+  TextArea,
+  TextField,
+} from '../components/kit';
 import { PageHeader } from '../components/Shell';
 import { friendlyAiError } from '../state/ai';
 import { createProvider, THEME_MODES, type Settings } from '../state/settings';
@@ -287,6 +298,118 @@ function ProviderCard({ p, index, count }: { p: ProviderConfig; index: number; c
   );
 }
 
+const TEMPLATE_LABEL: Record<TemplateKey, string> = {
+  system: 'System prompt (every request)',
+  continue: 'Continue writing',
+  continueEmpty: 'Write an empty passage',
+  'suggest-choices': 'Suggest choices',
+  'write-for-choice': 'Write next passage for a choice',
+  rewrite: 'Rewrite',
+  summarize: 'Recap',
+  bridge: 'Bridge two passages',
+  'flesh-out': 'Flesh out codex entry',
+};
+
+/** W2: which provider is tried first for long prose and for quick helper tasks. */
+function RoutingCard() {
+  const settings = useApp((s) => s.settings);
+  const updateSettings = useApp((s) => s.updateSettings);
+  const ready = settings.ai.providers.filter((p) => p.enabled && p.model.trim());
+  const route = (task: 'prose' | 'quick', id: string) =>
+    updateSettings((s) => ({ ...s, ai: { ...s.ai, routing: { ...s.ai.routing, [task]: id } } }));
+  const options = (
+    <>
+      <option value="">Normal order (top of the list first)</option>
+      {ready.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name} · {p.model}
+        </option>
+      ))}
+    </>
+  );
+  return (
+    <Card
+      title="Which model does what"
+      subtitle="Use a fast model for short helper tasks and a stronger one for prose. The others stay as fallbacks. Tip: add the same provider twice with different models, e.g. a small and a large Ollama model."
+    >
+      <div className="row gap-m wrap">
+        <SelectField
+          className="grow"
+          label="Writing prose (continue, write next, rewrite, bridge, grow)"
+          value={settings.ai.routing.prose}
+          onChange={(e) => route('prose', e.target.value)}
+        >
+          {options}
+        </SelectField>
+        <SelectField
+          className="grow"
+          label="Quick tasks (choice ideas, recaps, codex)"
+          value={settings.ai.routing.quick}
+          onChange={(e) => route('quick', e.target.value)}
+        >
+          {options}
+        </SelectField>
+      </div>
+    </Card>
+  );
+}
+
+/** W3: edit the wording of every AI instruction (advanced mode). */
+function TemplatesCard() {
+  const templates = useApp((s) => s.settings.ai.templates);
+  const updateSettings = useApp((s) => s.updateSettings);
+  const [key, setKey] = useState<TemplateKey>('continue');
+  const value = templates[key] ?? DEFAULT_TEMPLATES[key];
+  const custom = templates[key] !== undefined && templates[key] !== DEFAULT_TEMPLATES[key];
+  const save = (text: string) =>
+    updateSettings((s) => {
+      const next = { ...s.ai.templates };
+      if (text === DEFAULT_TEMPLATES[key]) delete next[key];
+      else next[key] = text;
+      return { ...s, ai: { ...s.ai, templates: next } };
+    });
+  return (
+    <Card
+      title="Prompt templates"
+      subtitle="Change how Branchloom asks the AI. {{placeholders}} are filled in for you; the story context is added before the task unless you place {{context}} yourself. The audience-rating rules are always added."
+    >
+      <div className="row gap-s wrap align-end">
+        <SelectField
+          className="grow"
+          label="Template"
+          value={key}
+          onChange={(e) => setKey(e.target.value as TemplateKey)}
+        >
+          {TEMPLATE_KEYS.map((k) => (
+            <option key={k} value={k}>
+              {TEMPLATE_LABEL[k]}
+              {templates[k] !== undefined ? ' (custom)' : ''}
+            </option>
+          ))}
+        </SelectField>
+        <Button variant="outlined" disabled={!custom} onClick={() => save(DEFAULT_TEMPLATES[key])}>
+          Reset to default
+        </Button>
+      </div>
+      <TextArea
+        aria-label="Template text"
+        className="mono-area"
+        rows={8}
+        maxLength={8000}
+        value={value}
+        onChange={(e) => save(e.target.value)}
+      />
+      <div className="row gap-s wrap">
+        <span className="muted small">Placeholders:</span>
+        {TEMPLATE_PLACEHOLDERS[key].map((p) => (
+          <Chip key={p}>{`{{${p}}}`}</Chip>
+        ))}
+        {custom && <Chip tone="primary">custom</Chip>}
+      </div>
+    </Card>
+  );
+}
+
 function UpdatesCard() {
   const platform = useApp((s) => s.platform);
   const settings = useApp((s) => s.settings);
@@ -440,7 +563,7 @@ export function SettingsPage() {
               checked={settings.advancedMode}
               onChange={(advancedMode) => set((s) => ({ ...s, advancedMode }))}
               label="Advanced mode"
-              hint="Shows choice conditions and effects, passage tags and notes."
+              hint="Shows choice conditions and effects, passage tags and notes, and the prompt template editor."
             />
             <TextField
               label={`Creativity (temperature): ${settings.ai.temperature.toFixed(1)}`}
@@ -533,6 +656,9 @@ export function SettingsPage() {
           ))}
         </div>
       </Card>
+
+      <RoutingCard />
+      {settings.advancedMode && <TemplatesCard />}
 
       <div className="two-col">
         <UpdatesCard />

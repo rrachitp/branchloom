@@ -17,7 +17,7 @@ import { exportHtml } from '../../core/io/html';
 import { FILE_EXTENSION, serializeStory, slugify } from '../../core/io/json';
 import { exportTwee } from '../../core/io/twee';
 import { POVS, TENSES, VARIABLE_TYPES, variableSchema, type VariableDef } from '../../core/model';
-import { setVariables, updateMeta, updateSetup } from '../../core/ops';
+import { renameVariable, setVariables, updateMeta, updateSetup } from '../../core/ops';
 import {
   Button,
   Card,
@@ -124,7 +124,22 @@ export function StoryPage() {
       (v, i) => variableSchema.safeParse(v).success && next.findIndex((x) => x.name === v.name) === i,
     );
     if (valid) {
-      edit((s) => setVariables(s, next), { coalesceKey: 'vars' });
+      edit(
+        (s) => {
+          // A name change at the same position is a rename: update every use of it too.
+          let out = s;
+          if (s.variables.length === next.length) {
+            next.forEach((v, i) => {
+              const before = s.variables[i]?.name;
+              if (before && before !== v.name && !out.variables.some((x) => x.name === v.name)) {
+                out = renameVariable(out, before, v.name);
+              }
+            });
+          }
+          return setVariables(out, next);
+        },
+        { coalesceKey: 'vars' },
+      );
       setDraft(null);
     }
   };
@@ -297,7 +312,7 @@ export function StoryPage() {
             <Variable size={18} aria-hidden /> Variables
           </span>
         }
-        subtitle="Track things like gold, health or a met-the-dragon flag. Use them in choice conditions (gold >= 10), effects (gold -= 5) and text ({{gold}})."
+        subtitle="Track things like gold, health or a met-the-dragon flag. Use them in choice conditions (gold >= 10), effects (gold -= 5) and text ({{gold}}). Renaming a variable updates every place it is used."
         actions={
           <Button
             small

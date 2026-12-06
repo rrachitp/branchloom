@@ -1,19 +1,26 @@
-import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { checkForUpdate } from '../core/updates';
 import type { Platform } from '../platform/platform';
 import { Button, EmptyState } from './components/kit';
+import { SearchDialog } from './components/SearchDialog';
 import { NavRail, Toasts } from './components/Shell';
 import { NAV } from './nav';
-import { CodexPage } from './pages/CodexPage';
 import { LibraryPage } from './pages/LibraryPage';
-import { MapPage } from './pages/map/MapPage';
-import { PlayPage } from './pages/PlayPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { StoryPage } from './pages/StoryPage';
 import { useApp } from './state/store';
 import { useThemeScheme } from './theme/useTheme';
 import { APP_VERSION } from './version';
-import { TriangleAlert } from 'lucide-react';
+import { Search, TriangleAlert } from 'lucide-react';
+
+// Pages other than the library load on demand (H5), so the window appears faster.
+const StoryPage = lazy(() => import('./pages/StoryPage').then((m) => ({ default: m.StoryPage })));
+const MapPage = lazy(() => import('./pages/map/MapPage').then((m) => ({ default: m.MapPage })));
+const CodexPage = lazy(() => import('./pages/CodexPage').then((m) => ({ default: m.CodexPage })));
+const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m.PlayPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+
+function PageLoading() {
+  return <div className="page page-loading" aria-busy="true" aria-label="Loading" />;
+}
 
 /** Keeps one broken page from taking down the whole app. Unsaved work is flushed first. */
 class PageBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
@@ -62,7 +69,10 @@ function useShortcuts(dark: boolean) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const st = useApp.getState();
       const k = e.key.toLowerCase();
-      if (k === 's') {
+      if (k === 'f' && e.shiftKey) {
+        e.preventDefault();
+        st.setSearchOpen(true);
+      } else if (k === 's') {
         e.preventDefault();
         void st.saveNow();
       } else if (k === 't') {
@@ -88,6 +98,7 @@ function SaveIndicator() {
   const saveError = useApp((s) => s.saveError);
   const title = useApp((s) => s.story?.title);
   const saveNow = useApp((s) => s.saveNow);
+  const setSearchOpen = useApp((s) => s.setSearchOpen);
   if (!title) return null;
   const text = { saved: 'Saved', dirty: 'Unsaved changes', saving: 'Saving…', error: 'Save failed' }[
     saveState
@@ -103,6 +114,16 @@ function SaveIndicator() {
       >
         {text}
       </button>
+      <span className="grow" />
+      <Button
+        small
+        variant="text"
+        icon={Search}
+        title="Search and replace (Ctrl+Shift+F)"
+        onClick={() => setSearchOpen(true)}
+      >
+        Search
+      </Button>
     </div>
   );
 }
@@ -162,8 +183,11 @@ export function App({ platform }: { platform: Platform }) {
       />
       <main className="main">
         <SaveIndicator />
-        <PageBoundary resetKey={effectivePage}>{content}</PageBoundary>
+        <PageBoundary resetKey={effectivePage}>
+          <Suspense fallback={<PageLoading />}>{content}</Suspense>
+        </PageBoundary>
       </main>
+      <SearchDialog />
       <Toasts />
     </div>
   );

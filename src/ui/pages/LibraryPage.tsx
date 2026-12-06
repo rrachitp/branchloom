@@ -1,8 +1,21 @@
-import { BookPlus, Copy, FileDown, FileUp, Library, Sparkles, Trash2 } from 'lucide-react';
+import {
+  BookPlus,
+  Castle,
+  Copy,
+  File,
+  FileDown,
+  FileUp,
+  Heart,
+  Library,
+  Search,
+  Sparkles,
+  Sword,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState } from 'react';
-import exampleStory from '../../../examples/the-lighthouse-keeper.branchloom.json?raw';
 import { FILE_EXTENSION, parseStory, serializeStory, slugify, StoryFormatError } from '../../core/io/json';
-import { importTwee } from '../../core/io/twee';
+import { STORY_TEMPLATE_CARDS } from '../../core/templateCards';
 import type { Rating } from '../../core/model';
 import { newId } from '../../core/ids';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
@@ -11,6 +24,14 @@ import { RatingPicker } from '../components/RatingPicker';
 import { RATING_LABEL } from '../labels';
 import { PageHeader } from '../components/Shell';
 import { useApp } from '../state/store';
+
+const TEMPLATE_ICONS: Record<string, LucideIcon> = {
+  file: File,
+  search: Search,
+  sword: Sword,
+  heart: Heart,
+  castle: Castle,
+};
 
 function timeAgo(iso: string): string {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -23,7 +44,6 @@ function timeAgo(iso: string): string {
 export function LibraryPage() {
   const library = useApp((s) => s.library);
   const openStory = useApp((s) => s.openStory);
-  const newStory = useApp((s) => s.newStory);
   const importStory = useApp((s) => s.importStory);
   const duplicate = useApp((s) => s.duplicate);
   const deleteStory = useApp((s) => s.deleteStory);
@@ -32,13 +52,17 @@ export function LibraryPage() {
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
   const [rating, setRating] = useState<Rating>('general');
+  const [templateId, setTemplateId] = useState('blank');
   const [toDelete, setToDelete] = useState<{ id: string; title: string } | null>(null);
 
   const create = async () => {
-    await newStory({ title: title.trim() || 'Untitled story', rating });
+    // Template contents, the Twee importer and the example load on first use (smaller start bundle).
+    const { storyFromTemplate } = await import('../../core/templates');
+    await importStory(storyFromTemplate(templateId, { title: title.trim() || 'Untitled story', rating }));
     setCreating(false);
     setTitle('');
     setRating('general');
+    setTemplateId('blank');
   };
 
   const importFile = async () => {
@@ -50,7 +74,9 @@ export function LibraryPage() {
       ]);
       if (!file) return;
       const isTwee = /\.(twee|tw)$/i.test(file.name) || file.contents.trimStart().startsWith('::');
-      const story = isTwee ? importTwee(file.contents) : parseStory(file.contents);
+      const story = isTwee
+        ? (await import('../../core/io/twee')).importTwee(file.contents)
+        : parseStory(file.contents);
       // Imported files get a fresh id so they never overwrite an existing story.
       await importStory({ ...story, id: newId('s_') });
       toast(`Imported "${story.title}".`, 'success');
@@ -62,6 +88,8 @@ export function LibraryPage() {
   };
 
   const openExample = async () => {
+    const { default: exampleStory } =
+      await import('../../../examples/the-lighthouse-keeper.branchloom.json?raw');
     const story = parseStory(exampleStory);
     await importStory({ ...story, id: newId('s_') });
   };
@@ -142,6 +170,7 @@ export function LibraryPage() {
 
       <Dialog
         open={creating}
+        wide
         title="New story"
         onClose={() => setCreating(false)}
         footer={
@@ -176,6 +205,28 @@ export function LibraryPage() {
             <span className="field-hint">
               Tells the AI what content is appropriate. You can change it later.
             </span>
+          </div>
+          <div className="field">
+            <span className="label">Start from</span>
+            <div className="template-grid" role="radiogroup" aria-label="Start from">
+              {STORY_TEMPLATE_CARDS.map((t) => {
+                const Icon = TEMPLATE_ICONS[t.icon] ?? File;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={templateId === t.id}
+                    className={`template-card${templateId === t.id ? ' selected' : ''}`}
+                    onClick={() => setTemplateId(t.id)}
+                  >
+                    <Icon size={18} aria-hidden />
+                    <strong>{t.name}</strong>
+                    <span className="muted small">{t.description}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </form>
       </Dialog>

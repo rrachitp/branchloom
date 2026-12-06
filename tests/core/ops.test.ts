@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEntry, createTemplate } from '../../src/core/codex';
+import { analyze } from '../../src/core/graph';
 import { storySchema } from '../../src/core/model';
 import {
   addChildPassage,
@@ -14,6 +15,7 @@ import {
   duplicateStory,
   moveChoice,
   movePassages,
+  renameVariable,
   setStart,
   setVariables,
   uniqueTitle,
@@ -235,5 +237,51 @@ describe('duplicateStory', () => {
     expect(copy.title).toBe('Test Tale (copy)');
     copy.passages[ids.start]!.body = 'mutated';
     expect(story.passages[ids.start]!.body).not.toBe('mutated');
+  });
+});
+
+describe('renameVariable (H2)', () => {
+  it('renames declaration, conditions, effects and text placeholders', () => {
+    const { story, ids } = sampleStory();
+    const s = renameVariable(story, 'gold', 'coins');
+    expect(s.variables.map((v) => v.name)).toEqual(['coins', 'hasKey']);
+    expect(s.passages[ids.start]!.body).toBe('You stand at a fork. You carry {{coins}} gold.');
+    expect(s.passages[ids.start]!.choices[1]!.effects).toBe('coins -= 5');
+    expect(s.passages[ids.right]!.choices[0]!.condition).toBe('coins >= 5');
+  });
+
+  it('keeps formatting, strings and longer names intact', () => {
+    let { story, ids } = sampleStory();
+    const cid = story.passages[ids.right]!.choices[0]!.id;
+    story = updateChoice(story, ids.right, cid, { condition: '(gold>=5)  &&  goldfish == "gold" ' });
+    story = updatePassage(story, ids.left, { body: '{{ gold }} {{goldfish}} gold' });
+    const s = renameVariable(story, 'gold', 'coins');
+    expect(s.passages[ids.right]!.choices[0]!.condition).toBe('(coins>=5)  &&  goldfish == "gold" ');
+    expect(s.passages[ids.left]!.body).toBe('{{ coins }} {{goldfish}} gold');
+  });
+
+  it('handles half-typed (invalid) expressions without touching strings', () => {
+    const { story, ids } = sampleStory();
+    const cid = story.passages[ids.right]!.choices[0]!.id;
+    const s = renameVariable(
+      updateChoice(story, ids.right, cid, { condition: 'gold >= "gold' }),
+      'gold',
+      'coins',
+    );
+    expect(s.passages[ids.right]!.choices[0]!.condition).toBe('coins >= "gold');
+  });
+
+  it('rejects bad or duplicate names and is a no-op for the same name', () => {
+    const { story } = sampleStory();
+    expect(() => renameVariable(story, 'gold', 'hasKey')).toThrow(/already exists/);
+    expect(() => renameVariable(story, 'gold', '9lives')).toThrow(/not a valid/);
+    expect(() => renameVariable(story, 'mana', 'm')).toThrow(/does not exist/);
+    expect(renameVariable(story, 'gold', 'gold')).toBe(story);
+  });
+
+  it('a renamed story still plays the same', () => {
+    const { story } = sampleStory();
+    const renamed = renameVariable(story, 'gold', 'coins');
+    expect(analyze(renamed).issues.filter((i) => i.severity === 'error')).toEqual([]);
   });
 });

@@ -2,20 +2,14 @@
 
 The short backlog. Details, priorities and acceptance criteria are in [docs/ROADMAP.md](docs/ROADMAP.md); item ids match.
 
-## Next (v0.1.x hardening)
-- **H1** First run on real Windows hardware with the manual checklist
-- **H2** Renaming a variable updates conditions, effects and `{{var}}` text
-- **H3** Delete key removes the selected passage on the map
-- **H4** 2,000-passage performance benchmark
-- **H5** Code-split the main bundle
+Done in 0.2.0: H2–H5 and W1–W6 (see CHANGELOG.md).
 
-## Writing (v0.2)
-- **W1** Grow branch: AI drafts a whole subtree into a review queue
-- **W2** Per-task model routing (fast model for suggestions, strong model for prose)
-- **W3** Prompt template editor · **W4** Auto-layout · **W5** Search & replace · **W6** Story templates
+## Next
+- **H1** First run on real Windows hardware with the manual checklist
+- Keep the Grow branch review queue when switching passages
 - **W7** Reader freeform mode (CHYOA-style) · **W8** Codex interview mode
 
-## Visuals (v0.3)
+## Visuals (v0.3, next milestone)
 - **V1** Story assets folder · **V2** Image generation (ComfyUI / Forge locally, AI Horde)
 - **V3** Visual-novel mode · **V4** Hybrid mode · **V5** SillyTavern character card import/export · **V6** Ren'Py export
 

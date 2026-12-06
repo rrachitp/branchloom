@@ -15,7 +15,7 @@ Thanks for helping! The full working agreement (Definition of Done, conventions,
 7. Commit with Conventional Commits, e.g. `feat(map): delete passages with the Delete key`.
 
 ## Development setup (Windows)
-- Node.js 22.12+ LTS (`winget install OpenJS.NodeJS.LTS`)
+- Node.js 24 LTS, or 22.22.2+ (`winget install OpenJS.NodeJS.LTS`)
 - Rust (`winget install Rustlang.Rustup`) and the Visual Studio C++ build tools
 - `setup.bat`, then `run.bat` (desktop) or `run_web.bat` (browser)
 

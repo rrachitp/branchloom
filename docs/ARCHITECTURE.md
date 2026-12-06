@@ -15,7 +15,9 @@ flowchart TB
     Graph["graph.ts (analysis, paths)"]
     Runtime["runtime.ts (play, saves, play-tester)"]
     Codex["codex.ts (templates, triggers)"]
-    Prompt["prompt.ts (context + actions)"]
+    Prompt["prompt.ts (context, actions, templates)"]
+    Grow["grow.ts (branch drafting + review)"]
+    Tools["layout.ts · search.ts · templates.ts"]
     LLM["llm/ (OpenAI-compatible client, SSE, fallback)"]
     IO["io/ (JSON, Twee, HTML)"]
   end
@@ -45,6 +47,8 @@ flowchart TB
   Runtime --> Expr
   Graph --> Expr
   Prompt --> Codex & Graph
+  Grow --> Prompt
+  Pages --> Grow & Tools
 ```
 
 ## Data flow of an edit
@@ -59,6 +63,9 @@ flowchart TB
 3. `endpointsFrom()` turns enabled providers into endpoints, reading API keys from the OS keychain.
 4. `chatWithFallback()` streams tokens (batched to ~20 UI updates/s), falls back on retryable errors, and is cancelled by the hook's `AbortController` on Stop, on a new run, or on unmount.
 5. The result is shown as a draft; only **Accept** changes the story (one undo step).
+
+## Grow branch (v0.2)
+`growBranch()` works on a private copy of the story: for each passage (breadth-first) it asks for choice ideas (quick task), then writes the passage behind each choice (prose task), adding drafts to the copy so deeper drafts see the path above them. Requests run one at a time, stop at the passage cap and honour Stop. The UI shows drafts in a review queue; `applyDrafts()` adds only accepted drafts whose ancestors are accepted, to the *current* story, in one `edit()` (one undo step).
 
 ## Security model
 - **Untrusted inputs:** story files, Twee files, model output, provider error bodies. All story text is rendered through `renderMarkup()` (escape first, then a few safe tags). Exported HTML escapes JSON for `<script>` contexts.

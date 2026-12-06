@@ -3,6 +3,7 @@
  * object and never mutates its input, which makes undo/redo trivial and keeps
  * React re-renders predictable.
  */
+import { renameIdentifier } from './expr';
 import { newId, nowIso } from './ids';
 import {
   SCHEMA_VERSION,
@@ -244,6 +245,36 @@ export function setVariables(story: Story, variables: VariableDef[]): Story {
     if (!ok) throw new Error(`Initial value of "${v.name}" must be a ${v.type}`);
   }
   return touch(story, { variables });
+}
+
+/**
+ * Renames a variable everywhere it is used: the declaration, every choice
+ * condition and effect, and `{{name}}` placeholders in passage text and recaps.
+ */
+export function renameVariable(story: Story, from: string, to: string): Story {
+  if (from === to) return story;
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(to)) throw new Error(`"${to}" is not a valid variable name`);
+  if (!story.variables.some((v) => v.name === from)) throw new Error(`Variable "${from}" does not exist`);
+  if (story.variables.some((v) => v.name === to)) throw new Error(`Variable "${to}" already exists`);
+  const placeholder = new RegExp(`\\{\\{(\\s*)${from}(\\s*)\\}\\}`, 'g');
+  const text = (s: string) => (s.includes(from) ? s.replace(placeholder, `{{$1${to}$2}}`) : s);
+  const passages: Record<string, Passage> = {};
+  for (const p of Object.values(story.passages)) {
+    passages[p.id] = {
+      ...p,
+      body: text(p.body),
+      summary: text(p.summary),
+      choices: p.choices.map((c) => ({
+        ...c,
+        condition: renameIdentifier(c.condition, from, to),
+        effects: renameIdentifier(c.effects, from, to),
+      })),
+    };
+  }
+  return touch(story, {
+    passages,
+    variables: story.variables.map((v) => (v.name === from ? { ...v, name: to } : v)),
+  });
 }
 
 // ------------------------------------------------------------------ codex
