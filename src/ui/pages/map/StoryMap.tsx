@@ -10,7 +10,6 @@ import {
   BackgroundVariant,
   Controls,
   Handle,
-  MarkerType,
   MiniMap,
   Position,
   ReactFlow,
@@ -20,28 +19,18 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
-  type Node,
   type NodeProps,
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { AlertTriangle, Flag, Play, Plus, Scan } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo } from 'react';
-import { excerpt } from '../../../core/markup';
+import { AlertTriangle, Flag, LayoutGrid, Play, Plus, Scan } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Story } from '../../../core/model';
+import { layoutStory } from '../../../core/layout';
 import { addChoice, addPassage, movePassages } from '../../../core/ops';
 import { Button } from '../../components/kit';
 import { useApp } from '../../state/store';
-
-interface PassageNodeData extends Record<string, unknown> {
-  title: string;
-  preview: string;
-  isStart: boolean;
-  isEnding: boolean;
-  issues: number;
-  choiceCount: number;
-}
-type PassageNodeType = Node<PassageNodeData, 'passage'>;
+import { MapModel, type PassageNodeType } from './mapModel';
 
 const PassageNode = memo(function PassageNode({ data, selected }: NodeProps<PassageNodeType>) {
   return (
@@ -66,58 +55,31 @@ const PassageNode = memo(function PassageNode({ data, selected }: NodeProps<Pass
 
 const nodeTypes = { passage: PassageNode };
 
-function buildNodes(
-  story: Story,
-  selected: string | null,
-  issueCount: Map<string, number>,
-): PassageNodeType[] {
-  return Object.values(story.passages).map((p) => ({
-    id: p.id,
-    type: 'passage',
-    position: p.position,
-    selected: p.id === selected,
-    data: {
-      title: p.title,
-      preview: excerpt(p.body, 90),
-      isStart: p.id === story.startPassageId,
-      isEnding: p.ending,
-      issues: issueCount.get(p.id) ?? 0,
-      choiceCount: p.choices.length,
-    },
-  }));
-}
-
-function buildEdges(story: Story): Edge[] {
-  const edges: Edge[] = [];
-  for (const p of Object.values(story.passages)) {
-    for (const c of p.choices) {
-      if (!c.target || !story.passages[c.target]) continue;
-      const hasLogic = Boolean(c.condition.trim() || c.effects.trim());
-      edges.push({
-        id: `${p.id}:${c.id}`,
-        source: p.id,
-        target: c.target,
-        label: c.label.length > 28 ? c.label.slice(0, 27) + '…' : c.label,
-        className: hasLogic ? 'edge-logic' : undefined,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
-      });
-    }
-  }
-  return edges;
-}
-
-function MapCanvas({ issueCount }: { issueCount: Map<string, number> }) {
-  const story = useApp((s) => s.story)!;
+function MapCanvas({ story, issueCount }: { story: Story; issueCount: ReadonlyMap<string, number> }) {
   const selected = useApp((s) => s.selectedPassageId);
   const select = useApp((s) => s.select);
   const edit = useApp((s) => s.edit);
   const rf = useReactFlow();
 
-  const derivedNodes = useMemo(() => buildNodes(story, selected, issueCount), [story, selected, issueCount]);
-  const derivedEdges = useMemo(() => buildEdges(story), [story]);
+  const [model] = useState(() => new MapModel());
+  const derivedNodes = useMemo(
+    () => model.buildNodes(story, selected, issueCount),
+    [model, story, selected, issueCount],
+  );
+  const derivedEdges = useMemo(() => model.buildEdges(story), [model, story]);
   const [nodes, setNodes, onNodesChange] = useNodesState<PassageNodeType>(derivedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(derivedEdges);
-  useEffect(() => setNodes(derivedNodes), [derivedNodes, setNodes]);
+  // W4 multi-select: React Flow owns box/Ctrl selections; keep them when the story changes.
+  const [multi, setMulti] = useState<ReadonlySet<string>>(new Set());
+  useEffect(
+    () =>
+      setNodes(
+        multi.size > 1
+          ? derivedNodes.map((n) => (multi.has(n.id) && !n.selected ? { ...n, selected: true } : n))
+          : derivedNodes,
+      ),
+    [derivedNodes, multi, setNodes],
+  );
   useEffect(() => setEdges(derivedEdges), [derivedEdges, setEdges]);
 
   const onNodeDragStop: OnNodeDrag<PassageNodeType> = useCallback(
@@ -171,7 +133,15 @@ function MapCanvas({ issueCount }: { issueCount: Map<string, number> }) {
         onEdgesChange={onEdgesChange}
         onNodeDragStop={onNodeDragStop}
         onConnect={onConnect}
-        onNodeClick={(_e, n) => select(n.id)}
+        onNodeClick={(e, n) => {
+          if (!(e.shiftKey || e.ctrlKey || e.metaKey)) select(n.id);
+        }}
+        onSelectionChange={({ nodes: sel }) => {
+          const ids = sel.map((n) => n.id);
+          setMulti((prev) =>
+            prev.size === ids.length && ids.every((id) => prev.has(id)) ? prev : new Set(ids),
+          );
+        }}
         onPaneClick={() => select(null)}
         onDoubleClick={(e) => {
           if ((e.target as HTMLElement).closest('.react-flow__node')) return;
@@ -202,18 +172,31 @@ function MapCanvas({ issueCount }: { issueCount: Map<string, number> }) {
         >
           Fit
         </Button>
+        <Button
+          small
+          icon={LayoutGrid}
+          variant="tonal"
+          title="Arrange every passage in columns from the start (Ctrl+Z undoes it)"
+          onClick={() => {
+            edit((st) => movePassages(st, layoutStory(st)));
+            setTimeout(() => void rf.fitView({ padding: 0.12, duration: 300 }), 50);
+          }}
+        >
+          Arrange
+        </Button>
       </div>
       <p className="map-hint muted small">
         Double-click empty space to add a passage. Drag from a passage's right dot to another to link them.
+        Shift+drag selects several.
       </p>
     </div>
   );
 }
 
-export function StoryMap({ issueCount }: { issueCount: Map<string, number> }) {
+export function StoryMap({ story, issueCount }: { story: Story; issueCount: ReadonlyMap<string, number> }) {
   return (
     <ReactFlowProvider>
-      <MapCanvas issueCount={issueCount} />
+      <MapCanvas story={story} issueCount={issueCount} />
     </ReactFlowProvider>
   );
 }

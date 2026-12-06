@@ -12,13 +12,34 @@ import {
 } from '../../core/llm/client';
 import { normalizeBaseUrl, PRESETS } from '../../core/llm/providers';
 import type { Story } from '../../core/model';
-import { buildPrompt, type AiAction, type ContextReport } from '../../core/prompt';
+import { buildPrompt, type AiAction, type BuiltPrompt, type ContextReport } from '../../core/prompt';
 import type { Platform } from '../../platform/platform';
 import type { Settings } from './settings';
 import { useApp } from './store';
 
-/** Enabled providers with a model, in priority order, with their keys loaded. */
-export async function endpointsFrom(settings: Settings, platform: Platform): Promise<Endpoint[]> {
+export type AiTask = 'prose' | 'quick';
+
+/** Which provider route an action uses (W2): long writing vs short helper tasks. */
+export const TASK_OF: Readonly<Record<AiAction['kind'], AiTask>> = {
+  continue: 'prose',
+  'write-for-choice': 'prose',
+  rewrite: 'prose',
+  bridge: 'prose',
+  'suggest-choices': 'quick',
+  summarize: 'quick',
+  'flesh-out': 'quick',
+};
+
+/**
+ * Enabled providers with a model, in priority order, with their keys loaded.
+ * With a task, the provider routed to that task (Settings → Which model does
+ * what) is tried first; the others stay as fallbacks.
+ */
+export async function endpointsFrom(
+  settings: Settings,
+  platform: Platform,
+  task?: AiTask,
+): Promise<Endpoint[]> {
   const out: Endpoint[] = [];
   for (const p of settings.ai.providers) {
     if (!p.enabled || !p.model.trim()) continue;
@@ -39,7 +60,43 @@ export async function endpointsFrom(settings: Settings, platform: Platform): Pro
       apiKey,
     });
   }
+  const preferred = task ? settings.ai.routing[task] : '';
+  const i = preferred ? out.findIndex((e) => e.providerId === preferred) : -1;
+  if (i > 0) out.unshift(...out.splice(i, 1));
   return out;
+}
+
+export function promptOptionsFrom(settings: Settings) {
+  return {
+    budgetTokens: settings.ai.budgetTokens,
+    recentFull: settings.ai.recentFull,
+    targetWords: settings.ai.targetWords,
+  };
+}
+
+/**
+ * One non-streaming request with routing, fallback and <think> stripping.
+ * Used by Grow branch, which runs many short requests in sequence.
+ */
+export async function completePrompt(
+  prompt: BuiltPrompt,
+  task: AiTask,
+  signal?: AbortSignal,
+): Promise<string> {
+  const { platform, settings } = useApp.getState();
+  if (!platform) throw new Error('The app is still starting.');
+  const endpoints = await endpointsFrom(settings, platform, task);
+  const result = await chatWithFallback(
+    endpoints,
+    {
+      messages: prompt.messages,
+      maxTokens: prompt.maxTokens,
+      temperature: task === 'quick' ? prompt.temperature : settings.ai.temperature,
+      signal,
+    },
+    platform.fetch,
+  );
+  return stripThinking(result.text);
 }
 
 export function friendlyAiError(e: unknown): string {
@@ -93,11 +150,7 @@ export function useAiRunner() {
     let text = '';
     let prompt;
     try {
-      prompt = buildPrompt(story, action, {
-        budgetTokens: settings.ai.budgetTokens,
-        recentFull: settings.ai.recentFull,
-        targetWords: settings.ai.targetWords,
-      });
+      prompt = buildPrompt(story, action, promptOptionsFrom(settings), settings.ai.templates);
     } catch (e) {
       setRun({ ...IDLE, error: friendlyAiError(e) });
       return null;
@@ -110,7 +163,7 @@ export function useAiRunner() {
       if (mounted.current && ctrl.current === controller) setRun((r) => ({ ...r, text }));
     };
     try {
-      const endpoints = await endpointsFrom(settings, platform);
+      const endpoints = await endpointsFrom(settings, platform, TASK_OF[action.kind]);
       const result = await chatWithFallback(
         endpoints,
         {

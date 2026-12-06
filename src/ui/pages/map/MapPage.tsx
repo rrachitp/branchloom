@@ -1,9 +1,19 @@
-import { AlertTriangle, CheckCircle2, MousePointerClick, PenLine, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  GitBranchPlus,
+  MousePointerClick,
+  PenLine,
+  Sparkles,
+} from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { deletePassage } from '../../../core/ops';
+import { ConfirmDialog } from '../../components/Dialog';
 import { analyze, type Issue } from '../../../core/graph';
 import { Chip, EmptyState, Segmented } from '../../components/kit';
 import { useApp } from '../../state/store';
 import { AiPanel } from './AiPanel';
+import { GrowPanel } from './GrowPanel';
 import { PassageEditor } from './PassageEditor';
 import { StoryMap } from './StoryMap';
 
@@ -48,19 +58,40 @@ function IssuesBar({ issues }: { issues: Issue[] }) {
 export function MapPage() {
   const story = useApp((s) => s.story)!;
   const selectedId = useApp((s) => s.selectedPassageId);
-  const [tab, setTab] = useState<'write' | 'ai'>('write');
-  const analysis = useMemo(() => analyze(story), [story]);
+  const [tab, setTab] = useState<'write' | 'ai' | 'grow'>('write');
+  // The map and issue analysis follow a deferred copy of the story, so typing in
+  // the editor never waits for them on very large stories.
+  const deferredStory = useDeferredValue(story);
+  const analysis = useMemo(() => analyze(deferredStory), [deferredStory]);
   const issueCount = useMemo(() => {
     const m = new Map<string, number>();
     for (const i of analysis.issues) if (i.passageId) m.set(i.passageId, (m.get(i.passageId) ?? 0) + 1);
     return m;
   }, [analysis]);
   const passage = selectedId ? story.passages[selectedId] : undefined;
+  const edit = useApp((s) => s.edit);
+  const select = useApp((s) => s.select);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  // Delete / Backspace removes the selected passage (after a confirmation), unless typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || t.closest('input, textarea, select, [role="dialog"]'))) return;
+      const id = useApp.getState().selectedPassageId;
+      if (!id) return;
+      e.preventDefault();
+      setConfirmDelete(id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <div className="map-page">
       <div className="map-main">
-        <StoryMap issueCount={issueCount} />
+        <StoryMap story={deferredStory} issueCount={issueCount} />
         <IssuesBar issues={analysis.issues} />
       </div>
       <aside className="side-panel" aria-label="Passage">
@@ -73,7 +104,8 @@ export function MapPage() {
                 onChange={setTab}
                 options={[
                   { value: 'write', label: 'Write', icon: PenLine },
-                  { value: 'ai', label: 'AI co-writer', icon: Sparkles },
+                  { value: 'ai', label: 'AI', icon: Sparkles },
+                  { value: 'grow', label: 'Grow branch', icon: GitBranchPlus },
                 ]}
               />
             </div>
@@ -86,6 +118,9 @@ export function MapPage() {
               <div hidden={tab !== 'ai'}>
                 <AiPanel key={passage.id} passage={passage} />
               </div>
+              <div hidden={tab !== 'grow'}>
+                <GrowPanel key={passage.id} passage={passage} />
+              </div>
             </div>
           </>
         ) : (
@@ -96,6 +131,19 @@ export function MapPage() {
           />
         )}
       </aside>
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        title="Delete passage?"
+        message={`"${(confirmDelete && story.passages[confirmDelete]?.title) || 'Untitled'}" will be deleted. Choices that lead here become unlinked. Ctrl+Z undoes it.`}
+        onConfirm={() => {
+          const id = confirmDelete;
+          if (id && useApp.getState().story?.passages[id]) {
+            edit((s) => deletePassage(s, id));
+            select(null);
+          }
+        }}
+        onClose={() => setConfirmDelete(null)}
+      />
     </div>
   );
 }

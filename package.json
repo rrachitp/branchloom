@@ -1,13 +1,13 @@
 {
   "name": "branchloom",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Desktop studio for branching choose-your-own-adventure stories, with optional local or free cloud AI co-writing.",
   "license": "MIT",
   "author": "rrachitp",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": "^22.22.2 || >=24.15.0"
   },
   "scripts": {
     "build:player": "vite build --config vite.player.config.ts",

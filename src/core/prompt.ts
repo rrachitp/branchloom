@@ -36,21 +36,126 @@ const RATING_RULES: Record<Story['rating'], string> = {
     'This story is for adults; mature themes are allowed where the story calls for them. Any sexual content must involve only adult characters.',
 };
 
-export function systemPrompt(story: Story): string {
-  const s = story.setup;
-  const parts = [
+// ------------------------------------------------------------------ templates (W3)
+/**
+ * Every AI instruction is a template with {{placeholders}}, so advanced users
+ * can tune the wording per story world (Settings → Prompt templates). The
+ * story context (codex + path) is added before the task automatically, or
+ * where a template puts {{context}}. The audience-rating rule is ALWAYS added
+ * to the system prompt, even if a custom template leaves out {{rules}}.
+ */
+export const TEMPLATE_KEYS = [
+  'system',
+  'continue',
+  'continueEmpty',
+  'suggest-choices',
+  'write-for-choice',
+  'rewrite',
+  'summarize',
+  'bridge',
+  'flesh-out',
+] as const;
+export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
+export type PromptTemplates = Partial<Record<TemplateKey, string>>;
+
+export const DEFAULT_TEMPLATES: Readonly<Record<TemplateKey, string>> = {
+  system: [
     'You are a skilled co-writer for an interactive, branching "choose your own adventure" story.',
     'Write vivid, coherent prose that stays consistent with the setup and the codex below.',
     'Reply with only the requested text: no preamble, no notes, no headings unless asked.',
-    `Write in ${s.pov} person, ${s.tense} tense.`,
-    RATING_RULES[story.rating],
-  ];
-  if (story.title) parts.push(`Story title: ${story.title}`);
-  if (s.genre.trim()) parts.push(`Genre: ${s.genre.trim()}`);
-  if (s.premise.trim()) parts.push(`Premise: ${s.premise.trim()}`);
-  if (s.style.trim()) parts.push(`Style guide: ${s.style.trim()}`);
-  if (s.aiInstructions.trim()) parts.push(`Author's instructions: ${s.aiInstructions.trim()}`);
-  return parts.join('\n');
+    '{{rules}}',
+    '{{setup}}',
+  ].join('\n'),
+  continue:
+    'Continue the passage "{{title}}" exactly where it stops, adding about {{words}} words. Do not repeat existing text and do not write choices.',
+  continueEmpty: 'Write the passage "{{title}}" (about {{words}} words). Do not write choices.',
+  'suggest-choices': [
+    'Suggest {{count}} distinct, interesting choices the reader could make at the end of "{{title}}".',
+    '{{existing}}',
+    'Respond with ONLY a JSON array, no other text, like:',
+    '[{"label": "Open the sealed door", "idea": "One sentence on what happens next."}]',
+    'Keep each label under 12 words, written as an action the reader takes.',
+  ].join('\n'),
+  'write-for-choice': [
+    'At the end of "{{title}}" the reader chose: "{{choice}}".',
+    'Write the next passage (about {{words}} words) showing what happens because of that choice. Do not write choices.',
+    'Start your reply with a short title on its own line in the form "TITLE: <title>", then a blank line, then the passage.',
+  ].join('\n'),
+  rewrite:
+    'Rewrite the passage "{{title}}" following this instruction: {{instruction}}.\nKeep the same events unless the instruction says otherwise. Reply with the full rewritten passage only.',
+  summarize:
+    'Summarize what happens in this passage in one or two sentences (under 50 words), for use as a recap.\n\n## {{title}}\n{{text}}',
+  bridge: [
+    'Write a passage (about {{words}} words) that connects "{{title}}" to the later passage below, so the story flows naturally between them.',
+    '## Later passage: {{target_title}}',
+    '{{target_text}}',
+    'Start your reply with "TITLE: <title>", then a blank line, then the passage. Do not write choices.',
+  ].join('\n'),
+  'flesh-out': [
+    'Flesh out the {{entry_type}} "{{entry_name}}" for this story.',
+    '{{idea}}',
+    '{{current}}',
+    'Respond with ONLY a JSON object with these keys: {{fields}}.',
+    'Each value must be a string. Use short paragraphs; for list fields put one item per line.',
+    '{{adult_rule}}',
+  ].join('\n'),
+};
+
+/** Placeholders each template understands (shown in the editor). */
+export const TEMPLATE_PLACEHOLDERS: Readonly<Record<TemplateKey, readonly string[]>> = {
+  system: ['rules', 'setup'],
+  continue: ['context', 'title', 'words'],
+  continueEmpty: ['context', 'title', 'words'],
+  'suggest-choices': ['context', 'title', 'count', 'existing'],
+  'write-for-choice': ['context', 'title', 'choice', 'words'],
+  rewrite: ['context', 'title', 'instruction'],
+  summarize: ['title', 'text'],
+  bridge: ['context', 'title', 'words', 'target_title', 'target_text'],
+  'flesh-out': ['context', 'entry_type', 'entry_name', 'idea', 'current', 'fields', 'adult_rule'],
+};
+
+/**
+ * Fills {{name}} placeholders in one pass (inserted text is never re-scanned,
+ * so story text containing {{variable}} stays as it is). A line that holds
+ * only a placeholder that resolved to nothing is dropped.
+ */
+export function fillTemplate(template: string, values: Readonly<Record<string, string>>): string {
+  return template
+    .split('\n')
+    .filter((line) => {
+      const m = /^\s*\{\{\s*([a-z_]+)\s*\}\}\s*$/.exec(line);
+      return !(m && Object.prototype.hasOwnProperty.call(values, m[1]!) && !values[m[1]!]!.trim());
+    })
+    .map((line) =>
+      line.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, name: string) =>
+        Object.prototype.hasOwnProperty.call(values, name) ? values[name]! : whole,
+      ),
+    )
+    .join('\n');
+}
+
+function template(templates: PromptTemplates | undefined, key: TemplateKey): string {
+  const t = templates?.[key];
+  return t && t.trim() ? t : DEFAULT_TEMPLATES[key];
+}
+
+export function systemPrompt(story: Story, templates?: PromptTemplates): string {
+  const s = story.setup;
+  const rules = `Write in ${s.pov} person, ${s.tense} tense.\n${RATING_RULES[story.rating]}`;
+  const setup = [
+    story.title ? `Story title: ${story.title}` : '',
+    s.genre.trim() ? `Genre: ${s.genre.trim()}` : '',
+    s.premise.trim() ? `Premise: ${s.premise.trim()}` : '',
+    s.style.trim() ? `Style guide: ${s.style.trim()}` : '',
+    s.aiInstructions.trim() ? `Author's instructions: ${s.aiInstructions.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const tpl = template(templates, 'system');
+  let out = fillTemplate(tpl, { rules, setup });
+  // Safety: the rating rule can never be removed by a custom template.
+  if (!out.includes(RATING_RULES[story.rating])) out += `\n${RATING_RULES[story.rating]}`;
+  return out.trim();
 }
 
 export interface ContextReport {
@@ -160,74 +265,94 @@ export function buildPrompt(
   story: Story,
   action: AiAction,
   opts: PromptOptions = DEFAULT_PROMPT_OPTIONS,
+  templates?: PromptTemplates,
 ): BuiltPrompt {
-  const sys = systemPrompt(story);
-  const words = opts.targetWords;
+  const sys = systemPrompt(story, templates);
+  const words = String(opts.targetWords);
   const passage = (id: string) => {
     const p = story.passages[id];
     if (!p) throw new Error('That passage no longer exists.');
     return p;
   };
-  const make = (context: Built, task: string, maxTokens: number, temperature = 0.85): BuiltPrompt => ({
-    messages: [
-      { role: 'system', content: sys },
-      { role: 'user', content: `${context.context ? context.context + '\n\n' : ''}# Task\n${task}` },
-    ],
-    report: context.report,
-    maxTokens,
-    temperature,
-  });
+  const make = (
+    context: Built,
+    key: TemplateKey,
+    values: Record<string, string>,
+    maxTokens: number,
+    temperature = 0.85,
+  ): BuiltPrompt => {
+    const tpl = template(templates, key);
+    const task = fillTemplate(tpl, { ...values, context: context.context });
+    const content = /\{\{\s*context\s*\}\}/.test(tpl)
+      ? task
+      : `${context.context ? context.context + '\n\n' : ''}# Task\n${task}`;
+    return {
+      messages: [
+        { role: 'system', content: sys },
+        { role: 'user', content },
+      ],
+      report: context.report,
+      maxTokens,
+      temperature,
+    };
+  };
 
   switch (action.kind) {
     case 'continue': {
       const p = passage(action.passageId);
       const ctx = buildContext(story, p.id, opts);
-      const task = p.body.trim()
-        ? `Continue the passage "${p.title}" exactly where it stops, adding about ${words} words. Do not repeat existing text and do not write choices.`
-        : `Write the passage "${p.title}" (about ${words} words). Do not write choices.`;
-      return make(ctx, task, wordsToTokens(words));
+      return make(
+        ctx,
+        p.body.trim() ? 'continue' : 'continueEmpty',
+        { title: p.title, words },
+        wordsToTokens(opts.targetWords),
+      );
     }
     case 'suggest-choices': {
       const p = passage(action.passageId);
       const ctx = buildContext(story, p.id, opts);
       const existing = p.choices.map((c) => c.label).filter(Boolean);
-      const task = [
-        `Suggest ${action.count} distinct, interesting choices the reader could make at the end of "${p.title}".`,
-        existing.length
-          ? `Avoid repeating these existing choices: ${existing.map((c) => `"${c}"`).join(', ')}.`
-          : '',
-        'Respond with ONLY a JSON array, no other text, like:',
-        '[{"label": "Open the sealed door", "idea": "One sentence on what happens next."}]',
-        'Keep each label under 12 words, written as an action the reader takes.',
-      ]
-        .filter(Boolean)
-        .join('\n');
-      return make(ctx, task, 400, 0.9);
+      return make(
+        ctx,
+        'suggest-choices',
+        {
+          title: p.title,
+          count: String(action.count),
+          existing: existing.length
+            ? `Avoid repeating these existing choices: ${existing.map((c) => `"${c}"`).join(', ')}.`
+            : '',
+        },
+        400,
+        0.9,
+      );
     }
     case 'write-for-choice': {
       const p = passage(action.passageId);
       const ctx = buildContext(story, p.id, opts, action.choiceLabel);
-      const task = [
-        `At the end of "${p.title}" the reader chose: "${action.choiceLabel}".`,
-        `Write the next passage (about ${words} words) showing what happens because of that choice. Do not write choices.`,
-        'Start your reply with a short title on its own line in the form "TITLE: <title>", then a blank line, then the passage.',
-      ].join('\n');
-      return make(ctx, task, wordsToTokens(words) + 30);
+      return make(
+        ctx,
+        'write-for-choice',
+        { title: p.title, choice: action.choiceLabel, words },
+        wordsToTokens(opts.targetWords) + 30,
+      );
     }
     case 'rewrite': {
       const p = passage(action.passageId);
       const ctx = buildContext(story, p.id, opts);
-      const task = `Rewrite the passage "${p.title}" following this instruction: ${action.instruction.trim() || 'improve the prose'}.\nKeep the same events unless the instruction says otherwise. Reply with the full rewritten passage only.`;
       return make(
         ctx,
-        task,
-        wordsToTokens(Math.max(words, Math.round(p.body.split(/\s+/).length * 1.3))),
+        'rewrite',
+        { title: p.title, instruction: action.instruction.trim() || 'improve the prose' },
+        wordsToTokens(Math.max(opts.targetWords, Math.round(p.body.split(/\s+/).length * 1.3))),
         0.7,
       );
     }
     case 'summarize': {
       const p = passage(action.passageId);
-      const task = `Summarize what happens in this passage in one or two sentences (under 50 words), for use as a recap.\n\n## ${p.title}\n${passageText(p, 12000)}`;
+      const task = fillTemplate(template(templates, 'summarize'), {
+        title: p.title,
+        text: passageText(p, 12000),
+      });
       return {
         messages: [
           { role: 'system', content: 'You write short, factual story recaps. Reply with the recap only.' },
@@ -248,37 +373,45 @@ export function buildPrompt(
       const from = passage(action.fromId);
       const to = passage(action.toId);
       const ctx = buildContext(story, from.id, opts, `${to.title}\n${to.body}`);
-      const task = [
-        `Write a passage (about ${words} words) that connects "${from.title}" to the later passage below, so the story flows naturally between them.`,
-        `## Later passage: ${to.title}\n${passageText(to, 3000)}`,
-        'Start your reply with "TITLE: <title>", then a blank line, then the passage. Do not write choices.',
-      ].join('\n');
-      return make(ctx, task, wordsToTokens(words) + 30);
+      return make(
+        ctx,
+        'bridge',
+        { title: from.title, words, target_title: to.title, target_text: passageText(to, 3000) },
+        wordsToTokens(opts.targetWords) + 30,
+      );
     }
     case 'flesh-out': {
       const entry = story.codex.entries[action.entryId];
       if (!entry) throw new Error('That codex entry no longer exists.');
-      const template = findTemplate(story, entry.templateId);
-      const fields = template?.fields ?? [
+      const tplt = findTemplate(story, entry.templateId);
+      const fields = tplt?.fields ?? [
         { key: 'content', label: 'Content', kind: 'longtext' as const, placeholder: '' },
       ];
       const ctx = buildContext(story, null, opts, entry.name);
       const current = fields
         .map((f) => [f.key, (entry.fields[f.key] ?? '').trim()] as const)
         .filter(([, v]) => v);
-      const task = [
-        `Flesh out the ${template?.name ?? 'codex entry'} "${entry.name}" for this story.`,
-        action.idea.trim() ? `Author's idea: ${action.idea.trim()}` : '',
-        current.length
-          ? `Keep and build on what is already written: ${JSON.stringify(Object.fromEntries(current))}`
-          : '',
-        `Respond with ONLY a JSON object with these keys: ${fields.map((f) => `"${f.key}" (${f.label})`).join(', ')}.`,
-        'Each value must be a string. Use short paragraphs; for list fields put one item per line.',
-        story.rating !== 'mature' ? '' : 'If the entry is a character, include an "age" that is 18 or older.',
-      ]
-        .filter(Boolean)
-        .join('\n');
-      return make(ctx, task, 900, 0.85);
+      const adultRule = 'If the entry is a character, include an "age" that is 18 or older.';
+      const built = make(
+        ctx,
+        'flesh-out',
+        {
+          entry_type: tplt?.name ?? 'codex entry',
+          entry_name: entry.name,
+          idea: action.idea.trim() ? `Author's idea: ${action.idea.trim()}` : '',
+          current: current.length
+            ? `Keep and build on what is already written: ${JSON.stringify(Object.fromEntries(current))}`
+            : '',
+          fields: fields.map((f) => `"${f.key}" (${f.label})`).join(', '),
+          adult_rule: story.rating === 'mature' ? adultRule : '',
+        },
+        900,
+        0.85,
+      );
+      // Safety: for mature stories the adult-age rule is kept even if a custom template drops it.
+      const last = built.messages[1]!;
+      if (story.rating === 'mature' && !last.content.includes(adultRule)) last.content += `\n${adultRule}`;
+      return built;
     }
   }
 }

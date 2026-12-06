@@ -31,6 +31,8 @@ name = "Captain " + name
 ```
 Assignments: `= += -= *= /=`. A variable keeps its type: a number cannot become text.
 
+Renaming a variable on the **Story** page updates every condition, effect and `{{name}}` that uses it. To change words elsewhere, use **Search** (Ctrl+Shift+F); search and replace never touches conditions or effects.
+
 If a condition or effect has a mistake, the editor shows it in red and the Map's issues list reports it. While playing, a broken condition hides that choice and a broken effect is skipped, so readers never see a crash.
 
 ## Codex triggers

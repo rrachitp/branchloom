@@ -202,7 +202,7 @@ describe('AI co-writer', () => {
   it('explains how to set up a provider when none is ready', async () => {
     const { user } = await renderApp();
     await openExample(user);
-    await user.click(screen.getByRole('radio', { name: 'AI co-writer' }));
+    await user.click(screen.getByRole('radio', { name: 'AI' }));
     expect(screen.getByText('Set up an AI provider')).toBeInTheDocument();
   });
 
@@ -218,7 +218,7 @@ describe('AI co-writer', () => {
       })),
     );
     await openExample(user);
-    await user.click(screen.getByRole('radio', { name: 'AI co-writer' }));
+    await user.click(screen.getByRole('radio', { name: 'AI' }));
     await user.click(screen.getByRole('button', { name: 'Suggest choices' }));
     const option = await screen.findByRole('checkbox', { name: /Light a flare/ });
     await user.click(option);
@@ -245,7 +245,7 @@ describe('AI co-writer', () => {
       })),
     );
     await openExample(user);
-    await user.click(screen.getByRole('radio', { name: 'AI co-writer' }));
+    await user.click(screen.getByRole('radio', { name: 'AI' }));
     await user.click(screen.getByRole('button', { name: /Continue writing/ }));
     await waitFor(() => expect(signal).toBeDefined());
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
@@ -263,7 +263,7 @@ describe('AI co-writer', () => {
       })),
     );
     await openExample(user);
-    await user.click(screen.getByRole('radio', { name: 'AI co-writer' }));
+    await user.click(screen.getByRole('radio', { name: 'AI' }));
     await user.click(screen.getByRole('button', { name: /Continue writing/ }));
     expect(await screen.findByText(/Is the local server running\?/)).toBeInTheDocument();
   });

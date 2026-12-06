@@ -36,6 +36,20 @@ export const settingsSchema = z.object({
       targetWords: z.number().int().min(30).max(2000).catch(220),
       budgetTokens: z.number().int().min(500).max(100_000).catch(5000),
       recentFull: z.number().int().min(0).max(10).catch(2),
+      /** W2: provider tried first for each kind of task ('' = normal order). */
+      routing: z
+        .object({ prose: z.string().max(64).catch(''), quick: z.string().max(64).catch('') })
+        .catch({ prose: '', quick: '' }),
+      /** W3: custom prompt templates by key; missing or blank = built-in default. */
+      templates: z.record(z.string(), z.string().max(8000)).catch({}),
+      /** W1: last Grow branch settings. */
+      grow: z
+        .object({
+          depth: z.number().int().min(1).max(3).catch(2),
+          breadth: z.number().int().min(1).max(4).catch(2),
+          maxPassages: z.number().int().min(1).max(20).catch(6),
+        })
+        .catch({ depth: 2, breadth: 2, maxPassages: 6 }),
     })
     .catch(() => defaultAi()),
   updates: z
@@ -60,6 +74,9 @@ function defaultAi(): Settings['ai'] {
     targetWords: 220,
     budgetTokens: 5000,
     recentFull: 2,
+    routing: { prose: '', quick: '' },
+    templates: {},
+    grow: { depth: 2, breadth: 2, maxPassages: 6 },
   };
 }
 

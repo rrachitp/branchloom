@@ -14,9 +14,9 @@ if errorlevel 1 (
   exit /b 1
 )
 for /f "delims=" %%v in ('node -v') do set NODEV=%%v
-node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)"
+node -e "const [a,b]=process.versions.node.split('.').map(Number);const c=+process.versions.node.split('.')[2];process.exit(a>24||(a===24&&b>=15)||(a===22&&(b>22||(b===22&&c>=2)))?0:1)"
 if errorlevel 1 (
-  echo [X] Node.js %NODEV% is too old. Branchloom needs Node.js 22.12 or newer.
+  echo [X] Node.js %NODEV% is too old. Branchloom needs Node.js 22.22.2+ or 24.15+ (LTS).
   echo     Update it with:  winget upgrade OpenJS.NodeJS.LTS
   exit /b 1
 )

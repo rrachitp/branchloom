@@ -1,7 +1,8 @@
-import { ArrowDown, ArrowUp, Flag, Link2, Play, Plus, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Flag, LayoutGrid, Link2, Play, Plus, Star, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { validateCondition, validateEffects } from '../../../core/expr';
 import { parentsOf } from '../../../core/graph';
+import { layoutBranch } from '../../../core/layout';
 import { countWords, type Choice, type Passage, type Story } from '../../../core/model';
 import {
   addChoice,
@@ -9,6 +10,7 @@ import {
   deleteChoice,
   deletePassage,
   moveChoice,
+  movePassages,
   setStart,
   updateChoice,
   updatePassage,
@@ -176,6 +178,17 @@ export function PassageEditor({ passage }: { passage: Passage }) {
           </Chip>
         ))}
         <span className="grow" />
+        {passage.choices.some((c) => c.target) && (
+          <Button
+            small
+            variant="text"
+            icon={LayoutGrid}
+            title="Arrange the passages below this one (Ctrl+Z undoes it)"
+            onClick={() => edit((s) => movePassages(s, layoutBranch(s, id)))}
+          >
+            Tidy branch
+          </Button>
+        )}
         <Button
           small
           variant="text"

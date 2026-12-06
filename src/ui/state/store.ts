@@ -47,6 +47,10 @@ interface AppState {
   toasts: Toast[];
   /** Passage to start Play mode from (set by "Play from here"). */
   playFrom: string | null;
+  /** Search dialog visibility (W5). */
+  searchOpen: boolean;
+  /** Codex entry to open when the Codex page is shown (from search results). */
+  focusCodexId: string | null;
 
   init(platform: Platform): Promise<void>;
   refreshLibrary(): Promise<void>;
@@ -63,6 +67,8 @@ interface AppState {
   select(passageId: string | null): void;
   navigate(page: PageId): void;
   setPlayFrom(passageId: string | null): void;
+  setSearchOpen(open: boolean): void;
+  focusCodex(entryId: string | null): void;
   toast(message: string, kind?: Toast['kind']): void;
   dismissToast(id: number): void;
   updateSettings(fn: (s: Settings) => Settings): void;
@@ -149,6 +155,8 @@ export const useApp = create<AppState>()((set, get) => {
     page: 'library',
     toasts: [],
     playFrom: null,
+    searchOpen: false,
+    focusCodexId: null,
 
     async init(platform) {
       set({ platform });
@@ -196,7 +204,15 @@ export const useApp = create<AppState>()((set, get) => {
     async closeStory() {
       if (get().story) await persist();
       lastCoalesce = null;
-      set({ story: null, past: [], future: [], selectedPassageId: null, saveState: 'saved', playFrom: null });
+      set({
+        story: null,
+        past: [],
+        future: [],
+        selectedPassageId: null,
+        saveState: 'saved',
+        playFrom: null,
+        searchOpen: false,
+      });
     },
 
     async newStory(opts) {
@@ -313,6 +329,14 @@ export const useApp = create<AppState>()((set, get) => {
       set({ playFrom: passageId });
     },
 
+    setSearchOpen(open) {
+      set({ searchOpen: open && get().story !== null });
+    },
+
+    focusCodex(entryId) {
+      set({ focusCodexId: entryId });
+    },
+
     toast(message, kind = 'info') {
       const id = ++toastSeq;
       set((st) => ({ toasts: [...st.toasts.slice(-3), { id, message, kind }] }));
@@ -358,6 +382,8 @@ export function resetAppStore(): void {
     page: 'library',
     toasts: [],
     playFrom: null,
+    searchOpen: false,
+    focusCodexId: null,
   });
 }
 
