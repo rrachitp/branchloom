@@ -15,7 +15,7 @@ Thanks for helping! The full working agreement (Definition of Done, conventions,
 7. Commit with Conventional Commits, e.g. `feat(map): delete passages with the Delete key`.
 
 ## Development setup (Windows)
-- Node.js 20.19+ (`winget install OpenJS.NodeJS.LTS`)
+- Node.js 22.12+ LTS (`winget install OpenJS.NodeJS.LTS`)
 - Rust (`winget install Rustlang.Rustup`) and the Visual Studio C++ build tools
 - `setup.bat`, then `run.bat` (desktop) or `run_web.bat` (browser)
 
@@ -26,4 +26,4 @@ Thanks for helping! The full working agreement (Definition of Done, conventions,
 4. `git tag v0.2.0 && git push --tags` → the Release workflow builds the installer into a draft release. Review it and publish.
 
 ## Dependency updates
-Dependabot opens grouped weekly PRs for npm and Cargo minor/patch versions. Merge when CI is green. Major versions are ignored by Dependabot on purpose: plan them as roadmap stories and read the upstream migration guide first.
+Dependabot opens one grouped PR per month for npm and for Cargo minor/patch versions, and one for GitHub Actions. Merge when CI is green. Major versions of packages are ignored by Dependabot on purpose: plan them as roadmap stories and read the upstream migration guide first. A red cross on a Dependabot PR only means that upgrade does not build; `main` is unaffected.

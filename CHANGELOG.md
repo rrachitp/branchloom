@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+- CI: the Node 20 jobs could never pass because Vitest 5 and jsdom need Node 22.12+. The project now requires Node 22.12+ (package.json, setup.bat check, docs) and CI tests Node 22 and 24.
+
+### Changed
+- CI uses the newest major versions of `actions/checkout` (v7), `actions/setup-node` (v6) and `actions/upload-artifact` (v7), pins Rust 1.97.0 and adds `cargo audit` next to `npm audit`.
+- Dependabot runs monthly with one grouped minor/patch PR per ecosystem; major package versions are ignored.
+- Added `FUTURE_ADDONS.md` (short backlog; the full plan stays in docs/ROADMAP.md).
+
 ## [0.1.0] - 2026-12-04
 First release: the text studio.
 

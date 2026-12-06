@@ -36,7 +36,7 @@ run_web.bat      :: or: try it in your browser, no Rust needed
 build_exe.bat    :: builds an installer in src-tauri\target\release\bundle\nsis
 ```
 
-You need [Node.js 20.19+](https://nodejs.org) and, for the desktop app, [Rust](https://rustup.rs) with the Visual Studio C++ build tools. `setup.bat` prints the exact `winget` commands if something is missing.
+You need [Node.js 22.12+](https://nodejs.org) (LTS) and, for the desktop app, [Rust](https://rustup.rs) with the Visual Studio C++ build tools. `setup.bat` prints the exact `winget` commands if something is missing.
 
 Then: **Library → Open example story**, or **New story**. To use AI, open **Settings → AI providers**, press **Load models** on Ollama (or add a cloud provider and paste a key) and **Test**. See [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) for which model sizes fit an 8 GB or 16 GB GPU and how to use your desktop's GPU from a laptop.
 
@@ -109,9 +109,11 @@ npm run coverage    :: tests with coverage thresholds
 cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
+CI runs the same checks on Windows and Ubuntu (Node 22 and 24, Rust 1.97.0), plus `npm audit` and `cargo audit`.
+
 Current numbers (from an actual run of v0.1.0): **318 Vitest tests and 5 Rust tests, all passing**; coverage on the engine, platform and state code is 97.8 % of lines and 89.8 % of branches. Details per suite in [docs/TESTING.md](docs/TESTING.md).
 
-Planning, the working agreement and what to build next are in **[docs/ROADMAP.md](docs/ROADMAP.md)**. Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Security: see [SECURITY.md](SECURITY.md).
+Planning, the working agreement and what to build next are in **[docs/ROADMAP.md](docs/ROADMAP.md)** (short version: [FUTURE_ADDONS.md](FUTURE_ADDONS.md)). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Security: see [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -1,33 +1,37 @@
-# Weekly dependency updates, grouped so they arrive as a few small PRs.
+# Monthly dependency updates (see GITHUB_PLAYBOOK.md 1.5).
+# Minor and patch updates arrive as one grouped PR per ecosystem. Major versions of
+# packages are ignored on purpose: they often need code changes, so they are planned
+# as roadmap items instead of showing up as failing automated PRs.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 3
     groups:
-      dev-tools:
-        dependency-type: development
-        update-types: [minor, patch]
-      runtime:
-        dependency-type: production
+      npm:
         update-types: [minor, patch]
     ignore:
-      # Majors need a human: check the changelog, then upgrade on a branch.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+
   - package-ecosystem: cargo
     directory: /src-tauri
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 3
     groups:
-      rust:
+      cargo:
         update-types: [minor, patch]
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']

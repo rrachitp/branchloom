@@ -18,8 +18,9 @@ It is written so that **any new chat (or contributor) can continue the work in t
 | Current version | **0.1.0** (first release, Sprint 1) |
 | Stack | Tauri 2 (Rust shell) + React 19 + TypeScript 6 + Vite 8, React Flow 12 for the map, zustand 5, zod 4 |
 | Tests | Vitest 5 + Testing Library (jsdom), `cargo test` for Rust |
+| Backlog | Short list in `FUTURE_ADDONS.md`; full plan below |
 | Lint/format | ESLint 10 (typescript-eslint, react-hooks), Prettier 3, rustfmt, clippy `-D warnings` |
-| CI | `.github/workflows/ci.yml`: web job on ubuntu + windows × Node 20/22, Rust job on ubuntu + windows, `npm audit` |
+| CI | `.github/workflows/ci.yml`: web job on ubuntu + windows × Node 22/24 LTS, Rust job (pinned 1.97.0) on ubuntu + windows, `npm audit` + `cargo audit` |
 | Release | push tag `vX.Y.Z` → `release.yml` builds the Windows installer into a **draft** GitHub release |
 | Target devices | Laptop (Ryzen 7435HS + RTX 4060 8 GB), desktop (Ryzen 7950X + RTX 4070 Ti Super 16 GB), Galaxy S25 (later, v0.4) |
 
@@ -65,8 +66,9 @@ npm run cli -- validate examples/the-lighthouse-keeper.branchloom.json
 **Conventions.** Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`). Semantic Versioning. Branch names `feat/<item-id>-short-name`. British/US spelling as already used in the file being edited.
 
 **Maintenance cadence.**
-- Weekly: merge Dependabot minor/patch PRs if CI is green (npm, cargo, actions are grouped).
-- Monthly: `npm outdated`, `cargo outdated`; plan majors as stories (e.g. React Flow 13, TypeScript 7 once typescript-eslint supports it).
+- Monthly: Dependabot opens one grouped minor/patch PR per ecosystem (npm, cargo) and one for GitHub Actions. Merge if CI is green. Major versions of packages are ignored by design; plan them as roadmap items.
+- Monthly: `npm outdated`, `cargo outdated`; plan majors as stories (e.g. React Flow 13, TypeScript 7 once typescript-eslint supports it). CI pins Rust (`RUST_TOOLCHAIN` in ci.yml) and tests Node 22/24 LTS; bump on purpose.
+- CI runs `npm audit` and `cargo audit`; a new advisory turns the audit job red and is fixed as a P1 item.
 - Each release: run the manual test checklist (section 5), update CHANGELOG, tag, review the draft release.
 
 ---

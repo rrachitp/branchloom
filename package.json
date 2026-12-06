@@ -7,7 +7,7 @@
   "author": "rrachitp",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.12"
   },
   "scripts": {
     "build:player": "vite build --config vite.player.config.ts",
